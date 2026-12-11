@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../config/route_config/route_paths.dart';
 import '../../../map/presentation/pages/map_page.dart';
+import '../models/menu_item_model.dart';
 import '../../../reports/domain/constants.dart';
 import '../../../reports/data/models/incidents_state.dart';
 import '../../../reports/presentation/providers/incidents_provider.dart';
@@ -49,10 +50,11 @@ class DashboardBodyState extends ConsumerState<DashboardBody> {
           buildWelcome(user),
 
           CardActivities(
-            title: 'MIS REPORTES',
+            title: 'REPORTES',
             amount: state.amount,
             pending: state.pending,
             inProgress: state.inProgress,
+            resolved: state.resolved,
           ),
 
           SizedBox(height: 20),
@@ -76,7 +78,8 @@ class DashboardBodyState extends ConsumerState<DashboardBody> {
  
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      // Las entidades no crean incidencias: sin botón flotante
+      floatingActionButton: user?.identities?.firstOrNull?.identityData?['role'] == UserRole.entity.name ? null : FloatingActionButton(
         backgroundColor: Colors.orange,
         child: Icon(Icons.campaign_outlined, color: Colors.white,),
         onPressed: (){},

@@ -17,6 +17,10 @@ import '../../../shared/widgets/textformfield/ui_text_form_field.dart';
 import '../../data/auth_user_model.dart';
 import '../../data/models/user_model.dart';
 import '../providers/users_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../shared/domain/app_error.dart';
+import '../../../shared/domain/app_error_entity.dart';
+import '../../../shared/presentation/providers/ui_alerts_provider.dart';
 
 class UsersPage extends ConsumerStatefulWidget {
   const UsersPage({super.key});
@@ -91,6 +95,49 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     ref.read(usersProvider.notifier).build();
   }
 
+  // Editar, crear y eliminar usuarios es exclusivo del administrador
+  bool get _isAdmin =>
+    ref.read(authProvider).user?.identities?.firstOrNull?.identityData?['role'] == UserRole.admin.name;
+
+  Future<void> _confirmDelete(AuthUserModel user) async {
+
+    if (user.id == ref.read(authProvider).user?.id) {
+      ref.read(uiAlertsProvider.notifier).show(
+        AppErrorEntity(type: AppErrorType.warning, message: 'No puedes eliminar tu propio usuario.')
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text('Eliminar usuario'),
+        content: Text('¿Seguro que deseas eliminar a ${user.name.isEmpty ? user.email : user.name}? Esta acción no se puede deshacer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final error = await ref.read(usersProvider.notifier).deleteUser(user.id);
+
+    if (!mounted) return;
+
+    ref.read(uiAlertsProvider.notifier).show(
+      error == null
+        ? AppErrorEntity(type: AppErrorType.success, message: 'Usuario eliminado correctamente.')
+        : AppErrorEntity(type: AppErrorType.warning, message: error),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     
@@ -135,7 +182,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     bold: true,
                   ),
                   subtitle: UIText(title: 'Administración de información, roles y permisos.', size: 12, color: Colors.black87,),
-                  trailing: 
+                  trailing: !_isAdmin ? null :
                   IconButton(
                     style: ButtonStyle(
                       shape: WidgetStatePropertyAll(
@@ -201,18 +248,21 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       onPageChange: (page) {
         fetch();
       },
-      actions: [
+      actions: !_isAdmin ? null : [
         ActionButton<AuthUserModel>(
           icon: Icons.edit,
           color: Colors.blueGrey,
           tooltip: 'Editar',
-          onPressed: (user) {},
+          onPressed: (user) => context.pushNamed(
+            RoutePaths.editUser,
+            pathParameters: {'id': user.id},
+          ),
         ),
         ActionButton<AuthUserModel>(
           icon: Icons.delete_forever,
           color: Colors.red,
           tooltip: 'Eliminar',
-          onPressed: (user) {},
+          onPressed: _confirmDelete,
         ),
       ],
     );

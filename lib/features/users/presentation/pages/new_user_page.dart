@@ -13,9 +13,13 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../shared/widgets/buttons/ui_button.dart';
 import '../../../shared/widgets/text/ui_text.dart';
 import '../../../shared/widgets/textformfield/ui_text_form_field.dart';
+import '../providers/users_provider.dart';
 
+/// Formulario de usuario. Sin [userId] crea un usuario; con [userId] edita el existente.
 class NewUserPage extends ConsumerStatefulWidget {
-  const NewUserPage({super.key});
+  final String? userId;
+
+  const NewUserPage({super.key, this.userId});
 
   @override
   RegisterStepperPageState createState() => RegisterStepperPageState();
@@ -33,6 +37,68 @@ class RegisterStepperPageState extends ConsumerState<NewUserPage> {
   final repeatPasswordC = TextEditingController();
   final ValueNotifier<UserRole> role = ValueNotifier(UserRole.citizen);
   final ValueNotifier<int?> entityId = ValueNotifier(null);
+
+  bool get isEdit => widget.userId != null;
+  // En edición, el formulario espera a tener los datos del usuario
+  bool loaded = true;
+  bool isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (isEdit) {
+      loaded = false;
+      Future.microtask(_loadUser);
+    }
+  }
+
+  Future<void> _loadUser() async {
+    try {
+
+      final users = await ref.read(usersProvider.future);
+      final user = users.where((u) => u.id == widget.userId).firstOrNull;
+
+      if (!mounted) return;
+
+      if (user == null) {
+        ref.read(uiAlertsProvider.notifier).show(
+          AppErrorEntity(type: AppErrorType.warning, message: 'No se encontró el usuario.')
+        );
+        context.pop();
+        return;
+      }
+
+      nameC.text = user.name;
+      emailC.text = user.email;
+      role.value = UserRole.values.firstWhere(
+        (r) => r.name == user.role,
+        orElse: () => UserRole.citizen,
+      );
+      entityId.value = user.entityId;
+
+      setState(() => loaded = true);
+
+    } catch (_) {
+      if (!mounted) return;
+      ref.read(uiAlertsProvider.notifier).show(
+        AppErrorEntity(type: AppErrorType.warning, message: 'No se pudo cargar el usuario.')
+      );
+      context.pop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    nameC.dispose();
+    emailC.dispose();
+    passwordC.dispose();
+    repeatPasswordC.dispose();
+    role.dispose();
+    entityId.dispose();
+    super.dispose();
+  }
 
   void nextStep() {
     if (currentStep < 2) {
@@ -89,10 +155,10 @@ class RegisterStepperPageState extends ConsumerState<NewUserPage> {
             minTileHeight: 0,
             contentPadding: EdgeInsets.symmetric(horizontal: 20),
             title: UIText( 
-              title: 'NUEVO USUARIO', color: Colors.black87, size: 25.0,
+              title: isEdit ? 'EDITAR USUARIO' : 'NUEVO USUARIO', color: Colors.black87, size: 25.0,
               bold: true,
             ),
-            subtitle: UIText(title: 'Completa el formulario para registrar el nuevo usuario dentro del sistema.', size: 12, color: Colors.black87,),
+            subtitle: UIText(title: isEdit ? 'Modifica la información del usuario. Deja la contraseña vacía para conservar la actual.' : 'Completa el formulario para registrar el nuevo usuario dentro del sistema.', size: 12, color: Colors.black87,),
             // trailing: 
             
           ),
@@ -123,15 +189,17 @@ class RegisterStepperPageState extends ConsumerState<NewUserPage> {
 
           /// PAGE VIEW
           Expanded(
-            child: Form(
+            child: !loaded
+              ? const Center(child: CircularProgressIndicator())
+              : Form(
               key: _formKeyUser,
               child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   Step1(nameC: nameC, role: role, entityId: entityId),
-                  Step2(emailC: emailC, passwordC: passwordC, repeatPasswordC: repeatPasswordC),
-                  Step3(),
+                  Step2(emailC: emailC, passwordC: passwordC, repeatPasswordC: repeatPasswordC, isEdit: isEdit),
+                  Step3(isEdit: isEdit),
                 ],
               ),
             ),
@@ -170,6 +238,57 @@ class RegisterStepperPageState extends ConsumerState<NewUserPage> {
                       
                       if(!(_formKeyUser.currentState?.validate()??false))return;
 
+                      if (currentStep == 1 && isEdit) {
+
+                        if (isSaving) return;
+
+                        final pass = passwordC.text;
+
+                        if (pass.isNotEmpty && pass.length < 8) {
+                          ref.read(uiAlertsProvider.notifier).show(
+                            AppErrorEntity(type: AppErrorType.warning, message: 'La contraseña debe tener al menos 8 caracteres.')
+                          );
+                          return;
+                        }
+
+                        if (pass != repeatPasswordC.text) {
+                          ref.read(uiAlertsProvider.notifier).show(
+                            AppErrorEntity(type: AppErrorType.warning, message: 'Las contraseñas no coinciden.')
+                          );
+                          return;
+                        }
+
+                        if (role.value == UserRole.entity && entityId.value == null) {
+                          ref.read(uiAlertsProvider.notifier).show(
+                            AppErrorEntity(type: AppErrorType.warning, message: 'Selecciona la entidad encargada.')
+                          );
+                          return;
+                        }
+
+                        setState(() => isSaving = true);
+
+                        final error = await ref.read(usersProvider.notifier).updateUser(
+                          id: widget.userId!,
+                          name: nameC.text.trim(),
+                          role: role.value.name,
+                          entityId: role.value == UserRole.entity ? entityId.value : null,
+                          password: pass,
+                        );
+
+                        if (!mounted) return;
+                        setState(() => isSaving = false);
+
+                        if (error == null) {
+                          nextStep();
+                        } else {
+                          ref.read(uiAlertsProvider.notifier).show(
+                            AppErrorEntity(type: AppErrorType.warning, message: error)
+                          );
+                        }
+
+                        return;
+                      }
+
                       if (currentStep == 1) {
 
                         final saving = await ref.read(authProvider.notifier).signUp(
@@ -196,7 +315,8 @@ class RegisterStepperPageState extends ConsumerState<NewUserPage> {
 
                       nextStep();
                     },
-                    title: currentStep == 1? 'Finalizar' : currentStep == 2? 'Cerrar' : 'Siguiente',
+                    isLoading: isSaving,
+                    title: currentStep == 1? (isEdit ? 'Guardar' : 'Finalizar') : currentStep == 2? 'Cerrar' : 'Siguiente',
                     
                   ),
                 ),
@@ -305,12 +425,14 @@ class Step2 extends StatelessWidget {
   final TextEditingController emailC;
   final TextEditingController passwordC;
   final TextEditingController repeatPasswordC;
+  final bool isEdit;
 
   const Step2({
     super.key,
     required this.emailC,
     required this.passwordC,
     required this.repeatPasswordC,
+    this.isEdit = false,
   });
 
   @override
@@ -341,15 +463,19 @@ class Step2 extends StatelessWidget {
             validateEmail: true,
             focusBorder: Colors.grey.shade400,
             controller: emailC,
+            // El correo no se puede cambiar al editar
+            readOnly: isEdit,
+            fillColor: isEdit ? Colors.grey.shade100 : null,
           ),
   
           UITextFormField(
-            title: 'Contraseña',
-            hintText: '*******',
+            title: isEdit ? 'Nueva contraseña (opcional)' : 'Contraseña',
+            hintText: isEdit ? 'Vacía para conservar la actual' : '*******',
             borderRadius: 15,
             focusBorder: Colors.grey.shade400,
             isPassword: true,
             controller: passwordC,
+            isRequired: !isEdit,
             validEqualsText: repeatPasswordC,
           ),
   
@@ -360,6 +486,7 @@ class Step2 extends StatelessWidget {
             focusBorder: Colors.grey.shade400,
             isPassword: true,
             controller:  repeatPasswordC,
+            isRequired: !isEdit,
             validEqualsText: passwordC,
           ),
         ],
@@ -370,7 +497,9 @@ class Step2 extends StatelessWidget {
 
 /// STEP 3
 class Step3 extends StatelessWidget {
-  const Step3({super.key});
+  final bool isEdit;
+
+  const Step3({super.key, this.isEdit = false});
 
   @override
   Widget build(BuildContext context) {
@@ -399,8 +528,8 @@ class Step3 extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            const Text(
-              'Tu cuenta ha sido creada correctamente.',
+            Text(
+              isEdit ? 'El usuario ha sido actualizado correctamente.' : 'Tu cuenta ha sido creada correctamente.',
               textAlign: TextAlign.center,
             ),
           ],

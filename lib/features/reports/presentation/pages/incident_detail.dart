@@ -1,7 +1,6 @@
 import 'package:civigo/config/app_config/app_config.dart';
 import 'package:civigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:civigo/features/dashboard/presentation/models/menu_item_model.dart';
-import 'package:civigo/features/reports/presentation/providers/new_incident_provider.dart';
 import 'package:civigo/features/shared/utils/date_utils.dart';
 import 'package:civigo/features/shared/widgets/buttons/ui_button.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +14,10 @@ import '../../../shared/widgets/dropdown/ui_dropdown_button.dart';
 import '../../../shared/widgets/radiogroups/ui_radiogroup.dart';
 import '../../../shared/widgets/text/ui_text.dart';
 import '../../domain/constants.dart';
+import '../../../../config/route_config/route_paths.dart';
+import '../../../shared/widgets/popup/ui_popup.dart';
 import '../providers/detail/incident_detail_provider.dart';
+import '../providers/incidents_provider.dart';
 
 class IncidentDetailPage extends ConsumerStatefulWidget {
   final int id;
@@ -61,6 +63,39 @@ class IncidentDetailPageState extends ConsumerState<IncidentDetailPage> {
         ),
         actions: [
 
+          // Eliminar: exclusivo del administrador
+          if(role == UserRole.admin.name)
+            IconButton(
+              tooltip: 'Eliminar reporte',
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: () async {
+
+                final confirmed = await uiConfirmDialog(
+                  context,
+                  title: 'Eliminar reporte',
+                  message: 'Se eliminará este reporte de forma permanente. Esta acción no se puede deshacer.',
+                  confirmLabel: 'Eliminar',
+                  destructive: true,
+                );
+
+                if(!confirmed || !mounted) return;
+
+                final ok = await ref.read(incidentsProvider.notifier).deleteIncident(widget.id);
+
+                if(!mounted) return;
+
+                ref.read(uiAlertsProvider.notifier).show(
+                  ok
+                    ? AppErrorEntity(type: AppErrorType.success, message: 'Reporte eliminado correctamente.')
+                    : AppErrorEntity(type: AppErrorType.warning, message: 'No se pudo eliminar el reporte.'),
+                );
+
+                if(ok){
+                  context.canPop() ? context.pop() : context.go(RoutePaths.incidentsPath);
+                }
+              },
+            ),
+
           if(role == UserRole.entity.name || role == UserRole.admin.name)
             Padding(
               padding: const EdgeInsets.only(right: 10.0),
@@ -79,12 +114,21 @@ class IncidentDetailPageState extends ConsumerState<IncidentDetailPage> {
 
                   if(stateIncidente.value == null)return;
 
-                  await ref.read(newIncidentProvider.notifier).updateStatus(
+                  final ok = await ref.read(incidentsProvider.notifier).updateStatus(
                     widget.id, stateIncidente.value!
                   );
 
+                  if(!mounted) return;
+
+                  if(ok){
+                    // Recargar el detalle con el estado ya actualizado
+                    await ref.read(incidentDetailProvider.notifier).setIncident(widget.id);
+                  }
+
                   ref.read(uiAlertsProvider.notifier).show(
-                    AppErrorEntity(type: AppErrorType.success, message: 'Incidencia actualizada correctamente.')
+                    ok
+                      ? AppErrorEntity(type: AppErrorType.success, message: 'Incidencia actualizada correctamente.')
+                      : AppErrorEntity(type: AppErrorType.error, message: 'No se pudo actualizar el estado de la incidencia.')
                   );
 
                 } 
@@ -191,8 +235,68 @@ class IncidentDetailPageState extends ConsumerState<IncidentDetailPage> {
                           ),
                         ],
                       ),
+                      const Spacer(),
+                      // Abre el mapa centrado en esta incidencia
+                      TextButton.icon(
+                        onPressed: () => context.push(
+                          '${RoutePaths.mapIncidentsPath}?id=${state.incident['id']}&lat=${state.incident['latitude']}&lng=${state.incident['longitude']}',
+                        ),
+                        icon: const Icon(Icons.map_outlined, size: 18),
+                        label: const Text('Ver en el mapa'),
+                      ),
                     ],
                   ),
+
+                  // Quién creó el reporte: solo visible para admin y entidad
+                  if(role == UserRole.entity.name || role == UserRole.admin.name)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 15, bottom: 5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          UIText(title: 'Reportado por', bold: true, size: 15, color: const Color(0xFF424242)),
+                          const SizedBox(height: 5),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.withAlpha(15),
+                              border: Border.all(color: const Color(0xFFDEDEDE)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 6,
+                              children: [
+                                Row(
+                                  spacing: 8,
+                                  children: [
+                                    const Icon(Icons.person_outline, size: 18, color: Colors.blueGrey),
+                                    Flexible(
+                                      child: UIText(
+                                        title: state.author?['name'] ?? 'No disponible',
+                                        size: 14,
+                                        color: const Color(0xFF424242),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if((state.author?['email'] ?? '').toString().isNotEmpty)
+                                  Row(
+                                    spacing: 8,
+                                    children: [
+                                      const Icon(Icons.mail_outline, size: 18, color: Colors.blueGrey),
+                                      Flexible(
+                                        child: UIText(title: state.author!['email'], size: 13, color: Colors.black54),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                   SizedBox(height: 5),
 

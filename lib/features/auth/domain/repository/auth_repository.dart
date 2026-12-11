@@ -8,6 +8,9 @@ abstract class AuthRepository {
 
   Future<void> signOut();
 
+  /// Actualiza nombre (y contraseña si se envía) del usuario autenticado y devuelve el usuario refrescado.
+  Future<User?> updateProfile({required String name, String? password});
+
   User? get currentUser;
 
 }

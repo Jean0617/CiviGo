@@ -40,6 +40,21 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<User?> updateProfile({required String name, String? password}) async {
+
+    // Sincroniza auth.users e identities (la app lee el nombre desde identities)
+    await _supabase.rpc('update_own_profile', params: {'p_name': name});
+
+    if (password != null && password.isNotEmpty) {
+      await _supabase.auth.updateUser(UserAttributes(password: password));
+    }
+
+    // Trae el usuario con las identities actualizadas
+    final response = await _supabase.auth.getUser();
+    return response.user;
+  }
+
+  @override
   User? get currentUser {
     return _supabase.auth.currentUser;
   }

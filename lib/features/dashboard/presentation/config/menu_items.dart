@@ -38,21 +38,16 @@ const menuDashboardItems = [
     allowedRoles: [UserRole.admin]
   ),
   MenuItemModel(
-    label: "Entidades",
-    iconKey: 'entities',
-    route: RoutePaths.entitiesPath,
-    allowedRoles: [UserRole.admin]
-  ),
-  MenuItemModel(
     label: "Reportes",
     iconKey: 'reports',
     route: RoutePaths.reportsPath,
-    allowedRoles: [UserRole.admin]
+    allowedRoles: [UserRole.admin, UserRole.entity]
   ),
-  MenuItemModel(
-    label: "Configuración",
-    iconKey: 'configuration',
-    route: RoutePaths.configurationPath,
-    allowedRoles: [UserRole.citizen, UserRole.admin]
-  ),
+  // "Configuración" oculta: aún no tiene pantalla ni funciones.
+  // MenuItemModel(
+  //   label: "Configuración",
+  //   iconKey: 'configuration',
+  //   route: RoutePaths.configurationPath,
+  //   allowedRoles: [UserRole.citizen, UserRole.admin]
+  // ),
 ];

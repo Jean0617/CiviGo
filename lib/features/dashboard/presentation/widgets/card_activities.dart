@@ -8,13 +8,15 @@ class CardActivities extends StatelessWidget {
   final int amount;
   final int inProgress;
   final int pending;
+  final int resolved;
 
   const CardActivities({
     super.key,
     required this.title,
     this.amount = 0,
     this.inProgress = 0,
-    this.pending = 0
+    this.pending = 0,
+    this.resolved = 0,
   });
 
   @override
@@ -51,8 +53,36 @@ class CardActivities extends StatelessWidget {
             ],
           ),
     
-          UIText(
-            title: '$amount', color: AppConfig.primaryColor, size: 35.0,
+          // Misma rejilla que la fila de abajo: mitad y mitad, con 10 de separación,
+          // para que "Resueltos" quede alineado con "Pendientes".
+          Row(
+            spacing: 10,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+
+              Expanded(
+                child: UIText(
+                  title: '$amount', color: AppConfig.primaryColor, size: 35.0,
+                ),
+              ),
+
+              Expanded(
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppConfig.primaryColor.withAlpha(20),
+                    borderRadius: BorderRadius.circular(5)
+                  ),
+                  child: Row(
+                    spacing: 5,
+                    children: [
+                      const Icon(Icons.circle, color: Colors.green, size: 15,),
+                      UIText(title: '$resolved Resueltos', color: Colors.black87, size: 11.0, bold: true),
+                    ],
+                  )
+                ),
+              ),
+            ],
           ),
     
           const SizedBox(height: 5),

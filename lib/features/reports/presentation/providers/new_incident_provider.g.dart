@@ -41,7 +41,7 @@ final class NewIncidentProvider
   }
 }
 
-String _$newIncidentHash() => r'07816cc74acdc5543396b12ec16913c4788c0795';
+String _$newIncidentHash() => r'f58c930623a025be25c8ed4eb518f0103928bff1';
 
 abstract class _$NewIncident extends $Notifier<NewIncidentState> {
   NewIncidentState build();

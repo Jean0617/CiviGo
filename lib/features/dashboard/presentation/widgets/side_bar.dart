@@ -32,8 +32,6 @@ class SideBar extends ConsumerWidget {
     final role = (data?['role'] ?? '') as String;
 
     final adminItems = menuDashboardItems.where((item) =>
-      // "Configuración" aún no tiene pantalla registrada en el router
-      item.route != RoutePaths.configurationPath &&
       item.allowedRoles.any((r) => r.name == role),
     ).toList();
 

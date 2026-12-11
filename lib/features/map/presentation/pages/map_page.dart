@@ -12,8 +12,13 @@ import '../../../reports/presentation/providers/incidents_provider.dart';
 import '../../../shared/utils/date_utils.dart';
 
 class MapIncidents extends StatefulWidget {
-  
-  const MapIncidents({super.key});
+
+  /// Incidencia que se enfoca al abrir el mapa (cuando se llega desde el detalle).
+  final int? focusId;
+  final double? focusLat;
+  final double? focusLng;
+
+  const MapIncidents({super.key, this.focusId, this.focusLat, this.focusLng});
 
   @override
   MapIncidentsState createState() => MapIncidentsState();
@@ -39,8 +44,14 @@ class MapIncidentsState extends State<MapIncidents> {
       body: Stack(
         children: [
       
-          UIMap(showIncident: showIncident, incident: incident),
-      
+          UIMap(
+            showIncident: showIncident,
+            incident: incident,
+            focusId: widget.focusId,
+            focusLat: widget.focusLat,
+            focusLng: widget.focusLng,
+          ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 15),
             child: UITextFormField(
@@ -326,7 +337,19 @@ class UIMap extends ConsumerStatefulWidget {
   final ValueNotifier<bool>? showIncident;
   final ValueNotifier<IncidentModel?>? incident;
 
-  const UIMap({super.key, this.showIncident, required this.incident});
+  // Incidencia a enfocar (opcional): centra el mapa en ella y abre su tarjeta.
+  final int? focusId;
+  final double? focusLat;
+  final double? focusLng;
+
+  const UIMap({
+    super.key,
+    this.showIncident,
+    required this.incident,
+    this.focusId,
+    this.focusLat,
+    this.focusLng,
+  });
 
   @override
   UIMapState createState() => UIMapState();
@@ -337,6 +360,11 @@ class UIMapState extends ConsumerState<UIMap> {
 
   // Definimos un conjunto de polígonos
   Set<Polygon> polygons = {};
+
+  // Evita reabrir la tarjeta de la incidencia enfocada en cada rebuild
+  bool _focusApplied = false;
+
+  bool get _hasFocus => widget.focusLat != null && widget.focusLng != null;
 
   @override
   void initState() {
@@ -412,13 +440,27 @@ class UIMapState extends ConsumerState<UIMap> {
 
     }).toSet();
 
+    // Al llegar desde el detalle, abre la tarjeta de la incidencia enfocada
+    if (!_focusApplied && widget.focusId != null) {
+      final focused = incidents.where((i) => i.id == widget.focusId).firstOrNull;
+      if (focused != null) {
+        _focusApplied = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.showIncident?.value = true;
+          widget.incident?.value = focused;
+        });
+      }
+    }
+
     return GoogleMap(
       initialCameraPosition: CameraPosition(
-        target: incidents.isNotEmpty?  
-          LatLng(incidents[0].latitude, incidents[0].longitude) 
-        : 
+        target: _hasFocus
+          ? LatLng(widget.focusLat!, widget.focusLng!)
+        : incidents.isNotEmpty?
+          LatLng(incidents[0].latitude, incidents[0].longitude)
+        :
           LatLng(10.398258731876533, -75.47717919512527),
-        zoom: 14,
+        zoom: _hasFocus ? 17 : 14,
       ),
       polygons: polygons,
       markers: markers,

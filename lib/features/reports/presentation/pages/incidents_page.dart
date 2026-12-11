@@ -10,6 +10,10 @@ import 'package:go_router/go_router.dart';
 import '../../../shared/utils/utils.dart';
 import '../../../shared/widgets/container/form_no_data.dart';
 import '../../../shared/widgets/data_table/action_button.dart';
+import '../../../shared/widgets/popup/ui_popup.dart';
+import '../../../shared/domain/app_error.dart';
+import '../../../shared/domain/app_error_entity.dart';
+import '../../../shared/presentation/providers/ui_alerts_provider.dart';
 import '../../../shared/widgets/data_table/column_config.dart';
 import '../../../shared/widgets/data_table/ui_data_table.dart';
 import '../../../shared/widgets/text/ui_title_action.dart';
@@ -17,6 +21,8 @@ import '../../../shared/widgets/textformfield/ui_text_form_field.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/constants.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../dashboard/presentation/models/menu_item_model.dart';
 
 class IncidentsPage extends ConsumerStatefulWidget {
   const IncidentsPage({super.key});
@@ -115,6 +121,8 @@ class _UsersPageState extends ConsumerState<IncidentsPage> {
   Widget build(BuildContext context) {
     
     final state = ref.watch(incidentsProvider);
+    // Las entidades gestionan incidencias, no las crean
+    final canCreate = ref.watch(authProvider).user?.identities?.firstOrNull?.identityData?['role'] != UserRole.entity.name;
 
     return UnFocusKeyboard(
       child: Scaffold(
@@ -130,8 +138,8 @@ class _UsersPageState extends ConsumerState<IncidentsPage> {
                 UITitleAction(
                   title: 'INCIDENTES',
                   subTitle: 'Crea y supervisa tus incidencias reportadas.',
-                  icon: Icons.campaign_outlined,
-                  onTap:() => context.pushNamed(RoutePaths.newIncident)
+                  icon: canCreate ? Icons.campaign_outlined : null,
+                  onTap: canCreate ? () => context.pushNamed(RoutePaths.newIncident) : null
                 ),
 
                 SizedBox(height: 5),
@@ -192,6 +200,32 @@ class _UsersPageState extends ConsumerState<IncidentsPage> {
     );
   }
 
+  bool get _isAdmin =>
+    ref.read(authProvider).user?.identities?.firstOrNull?.identityData?['role'] == UserRole.admin.name;
+
+  Future<void> _confirmDelete(Map<String, dynamic> incident) async {
+
+    final confirmed = await uiConfirmDialog(
+      context,
+      title: 'Eliminar reporte',
+      message: 'Se eliminará el reporte #${incident['id']} de forma permanente. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      destructive: true,
+    );
+
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref.read(incidentsProvider.notifier).deleteIncident(incident['id'] as int);
+
+    if (!mounted) return;
+
+    ref.read(uiAlertsProvider.notifier).show(
+      ok
+        ? AppErrorEntity(type: AppErrorType.success, message: 'Reporte eliminado correctamente.')
+        : AppErrorEntity(type: AppErrorType.warning, message: 'No se pudo eliminar el reporte.'),
+    );
+  }
+
   UIDataTable<Map<String, dynamic>> buildDataTable(List<Map<String, dynamic>> data) {
     return UIDataTable<Map<String, dynamic>>(
       data: data,
@@ -208,6 +242,14 @@ class _UsersPageState extends ConsumerState<IncidentsPage> {
           tooltip: 'Ver incidencia',
           onPressed: (incident) => context.pushNamed(RoutePaths.incidentDetail, pathParameters: {'id': '${incident['id']}'}),
         ),
+        // Eliminar: exclusivo del administrador
+        if(_isAdmin)
+          ActionButton<Map<String, dynamic>>(
+            icon: Icons.delete_forever,
+            color: Colors.red,
+            tooltip: 'Eliminar',
+            onPressed: _confirmDelete,
+          ),
       ],
     );
   }

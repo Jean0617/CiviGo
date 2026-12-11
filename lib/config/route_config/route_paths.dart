@@ -15,11 +15,17 @@ class RoutePaths {
   static const profile = 'profile';
   static const profilePath = '/profile';
 
+  static const editProfile = 'edit_profile';
+  static const editProfilePath = 'edit';
+
   static const users = 'users';
   static const usersPath = '/users';
 
   static const newUser = 'new_user';
   static const newUserPath = '/new_user';
+
+  static const editUser = 'edit_user';
+  static const editUserPath = 'edit_user/:id';
 
   static const entities = 'entities';
   static const entitiesPath = '/entities';

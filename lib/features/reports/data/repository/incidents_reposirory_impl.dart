@@ -76,16 +76,44 @@ class IncidentRepository {
     }
   }
 
-  Future<void> deleteIncident(int id) async {
-    try {
+  /// Nombre y correo de quien creó la incidencia. Solo admin/entidad (lo valida la RPC).
+  Future<Map<String, dynamic>?> getIncidentAuthor(int incidentId) async {
+    final response = await _supabase.rpc(
+      'get_incident_author',
+      params: {'p_incident_id': incidentId},
+    );
 
-      await _supabase.from('incidencias').delete().eq('id', id);
+    if (response == null) return null;
+    return Map<String, dynamic>.from(response as Map);
+  }
 
-    } catch (e) {
-      throw Exception(
-        'No se pudo eliminar la incidencia',
-      );
-    }
+  /// Incidencias para el reporte (con autor). El alcance por rol lo aplica la RPC:
+  /// admin ve todas; la entidad solo las asignadas a ella.
+  Future<List<Map<String, dynamic>>> getIncidentsReport({
+    DateTime? from,
+    DateTime? toExclusive,
+  }) async {
+    final response = await _supabase.rpc(
+      'get_incidents_report',
+      params: {
+        'p_from': from?.toUtc().toIso8601String(),
+        'p_to': toExclusive?.toUtc().toIso8601String(),
+      },
+    );
+
+    return List<Map<String, dynamic>>.from(
+      (response as List).map((e) => Map<String, dynamic>.from(e as Map)),
+    );
+  }
+
+  /// Elimina una incidencia. Solo admin (lo valida la RPC); devuelve true si se eliminó.
+  Future<bool> deleteIncident(int id) async {
+    final response = await _supabase.rpc(
+      'admin_delete_incident',
+      params: {'p_incident_id': id},
+    );
+
+    return response as bool;
   }
 
   Future<bool> updateIncidentStatus({

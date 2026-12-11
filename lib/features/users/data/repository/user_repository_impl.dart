@@ -16,4 +16,20 @@ class UserRepositoryImpl implements UserRepository {
     return response.map( (e) => AuthUserModel.fromJson(e)).toList();
   }
 
+  @override
+  Future<bool> updateUser({
+    required String id,
+    required String name,
+    required String role,
+    int? entityId,
+    String? password,
+  }) {
+    return datasource.updateUser(
+      id: id, name: name, role: role, entityId: entityId, password: password,
+    );
+  }
+
+  @override
+  Future<bool> deleteUser(String id) => datasource.deleteUser(id);
+
 }

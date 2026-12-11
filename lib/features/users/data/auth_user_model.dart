@@ -24,6 +24,8 @@ class AuthUserModel {
 
   String get role => metadata['role'] ?? '';
 
+  int? get entityId => (metadata['entity_id'] as num?)?.toInt();
+
   factory AuthUserModel.fromJson(Map<String, dynamic> json) {
 
     return AuthUserModel(

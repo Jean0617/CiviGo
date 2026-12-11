@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
+import '../../../../config/route_config/route_paths.dart';
 import '../../../auth/data/models/auth_state.dart';
+import '../models/menu_item_model.dart';
 import '../../../shared/widgets/buttons/ui_button.dart';
 import '../../../shared/widgets/text/ui_text.dart';
 import '../utils/icon_mapper.dart';
@@ -107,26 +109,31 @@ class MenuPage extends ConsumerWidget {
                 spacing: 10,
                 children: [
               
-                  // Expanded(
-                  //   child: Container(
-                  //     margin: EdgeInsets.only(top: 10),
-                  //     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  //     decoration: BoxDecoration(
-                  //       color: Colors.blueGrey.withAlpha(30),
-                  //       borderRadius: BorderRadius.circular(10)
-                  //     ),
-                  //     child: Row(
-                  //       mainAxisSize: MainAxisSize.min,
-                  //       mainAxisAlignment: MainAxisAlignment.center,
-                  //       spacing: 5,
-                  //       children: [
-                  //         UIText(title: 'Editar perfil', size: 13, color: Colors.black54, bold: true,),
-                  //         Icon(Icons.manage_accounts_outlined, color: Colors.black54, size: 18,),
-                  //       ],
-                  //     ),
-                  //   ),
-                  // ),
-              
+                  // Editar perfil: solo para el rol ciudadano
+                  if (state.user?.identities?.firstOrNull?.identityData?['role'] == UserRole.citizen.name)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => context.push('${RoutePaths.profilePath}/${RoutePaths.editProfilePath}'),
+                        child: Container(
+                          margin: EdgeInsets.only(top: 10),
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.blueGrey.withAlpha(30),
+                            borderRadius: BorderRadius.circular(10)
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: 5,
+                            children: [
+                              UIText(title: 'Editar perfil', size: 13, color: Colors.black54, bold: true,),
+                              Icon(Icons.manage_accounts_outlined, color: Colors.black54, size: 18,),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
                   Expanded(
                     child: GestureDetector(
                       onTap: () => ref.read(authProvider.notifier).logOut(),

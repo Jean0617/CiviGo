@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
 import '../../../shared/presentation/failure_mapper_sb.dart';
 import '../../data/models/auth_state.dart';
@@ -92,6 +93,26 @@ class Auth extends _$Auth {
   }
 
 
+
+  /// Devuelve null si todo salió bien o el mensaje de error.
+  Future<String?> updateProfile({required String name, String? password}) async {
+    try {
+      final user = await _repository.updateProfile(name: name, password: password);
+
+      if (user != null) {
+        state = state.copyWith(user: () => user);
+      }
+
+      return null;
+
+    } on PostgrestException catch (e) {
+      return e.code == 'P0001' ? e.message : 'No se pudo actualizar el perfil.';
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'No se pudo actualizar el perfil.';
+    }
+  }
 
   void clearError(){
     state = state.copyWith(error: () => null, succesRegister: false);

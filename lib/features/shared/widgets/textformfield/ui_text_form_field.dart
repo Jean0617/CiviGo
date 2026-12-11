@@ -36,6 +36,8 @@ class UITextFormField extends StatefulWidget {
   final bool boldTitle;
   final Color focusBorder;
   final TextEditingController? validEqualsText;
+  /// Si es false, un valor vacío es válido (los demás validadores solo aplican si hay texto).
+  final bool isRequired;
 
   const UITextFormField({
     super.key,
@@ -69,7 +71,8 @@ class UITextFormField extends StatefulWidget {
     this.fontSize = 14.0,
     this.titleColor = const Color(0xFF424242),
     this.boldTitle = true,
-    this.focusBorder = Colors.black,this.validEqualsText
+    this.focusBorder = Colors.black,this.validEqualsText,
+    this.isRequired = true,
   });
 
   @override
@@ -421,7 +424,7 @@ class _UITextFormFieldState extends State<UITextFormField> {
   String? _validator(String? value) {
 
     if (value?.isEmpty ?? true) {
-      return 'Campo requerido';
+      return widget.isRequired ? 'Campo requerido' : null;
     }
 
     final text = value!;

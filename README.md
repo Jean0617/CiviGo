@@ -113,8 +113,8 @@ El rol se guarda en los *metadata* del usuario de Supabase Auth (`user_metadata.
 | Crear incidencias (con IA) | ✅ | ✅ | ✅ |
 | Ver incidencias, mapa, perfil | ✅ | ✅ | ✅ |
 | Cambiar estado de una incidencia | ❌ | ✅ | ✅ |
-| Menú lateral: Usuarios, Entidades, Reportes | ❌ | ❌ | ✅ |
-| Crear usuarios con rol (incl. entidad) | ❌ | ❌ | ✅ |
+| Menú lateral: Usuarios, Reportes | ❌ | ❌ | ✅ |
+| Crear, editar y eliminar usuarios (incl. entidades) | ❌ | ❌ | ✅ |
 
 Los ítems de menú se filtran con `allowedRoles` ([menu_items.dart](lib/features/dashboard/presentation/config/menu_items.dart)).
 
@@ -262,6 +262,8 @@ Proyecto Supabase vinculado (ver `supabase/.temp/project-ref`). Recursos que la 
 | `get_incidents` | RPC | Listado de incidencias (con datos unidos) |
 | `update_incident_status` | RPC | Cambia el estado; `(p_incident_id int, p_status text) → bool` |
 | `get_auth_users` | RPC | Lista usuarios de `auth.users` (admin) |
+| `admin_update_user` | RPC | Edita nombre, rol, entidad y contraseña de un usuario (solo admin) — ver `supabase/migrations/` |
+| `admin_delete_user` | RPC | Elimina un usuario (solo admin; no permite borrarse a sí mismo) |
 | `incidencias` | Storage bucket (público) | Fotos de evidencia |
 | `analyze_incident` | Edge Function | Análisis de imagen con Gemini |
 
